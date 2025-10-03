@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merge Tactics Trait Planner (Dual-Axis)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #15213d;
+      --panel-light: #1c2a4e;
+      --border: #25355d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-strong: #38bdf8;
+      --tier1: #facc15;
+      --tier2: #34d399;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.25), transparent 60%),
+                  radial-gradient(circle at 80% 0%, rgba(14, 165, 233, 0.18), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: clamp(16px, 3vw, 32px);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      gap: clamp(18px, 3vw, 28px);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+    }
+
+    p.subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      max-width: 640px;
+      line-height: 1.55;
+    }
+
+    .layout {
+      display: grid;
+      gap: clamp(18px, 3vw, 28px);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(14px, 2.5vw, 20px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(14px, 2.5vw, 20px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .badge strong {
+      color: var(--accent);
+      font-size: 0.95rem;
+    }
+
+    .grid-wrapper {
+      overflow: auto;
+      max-height: 480px;
+      border-radius: 12px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: max-content;
+      min-width: 100%;
+    }
+
+    th,
+    td {
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 10px;
+      min-width: 130px;
+      text-align: center;
+    }
+
+    th {
+      position: sticky;
+      background: var(--panel-light);
+      z-index: 5;
+    }
+
+    th.corner {
+      top: 0;
+      left: 0;
+      z-index: 6;
+    }
+
+    thead th.trait-header {
+      top: 0;
+    }
+
+    tbody th.trait-header {
+      left: 0;
+      text-align: left;
+    }
+
+    th .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(94, 234, 212, 0.18);
+      border: 1px solid rgba(94, 234, 212, 0.4);
+      color: var(--accent-strong);
+      font-size: 0.75rem;
+      margin-left: 6px;
+    }
+
+    th[data-tier="1"] {
+      border-color: rgba(250, 204, 21, 0.6);
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), var(--panel-light));
+    }
+
+    th[data-tier="2"] {
+      border-color: rgba(52, 211, 153, 0.7);
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), var(--panel-light));
+    }
+
+    td {
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    td.empty {
+      color: rgba(148, 163, 184, 0.24);
+      font-size: 1.2rem;
+    }
+
+    button.troop {
+      width: 100%;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      background: rgba(30, 41, 59, 0.8);
+      color: inherit;
+      padding: 8px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    button.troop:hover {
+      transform: translateY(-1px);
+      border-color: rgba(96, 165, 250, 0.7);
+    }
+
+    button.troop span.role {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    button.troop.selected {
+      border-color: rgba(96, 165, 250, 0.8);
+      background: rgba(59, 130, 246, 0.25);
+      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.25);
+    }
+
+    .selected-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .selected-list .empty {
+      padding: 12px;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .selection-item {
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .selection-item strong {
+      font-size: 0.95rem;
+    }
+
+    .selection-item span {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    button.clear {
+      align-self: flex-start;
+      border: 1px solid rgba(96, 165, 250, 0.6);
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    button.clear:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .activations {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+
+    .activation {
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      border-radius: 10px;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .activation[data-tier="1"] {
+      border-color: rgba(250, 204, 21, 0.7);
+    }
+
+    .activation[data-tier="2"] {
+      border-color: rgba(52, 211, 153, 0.7);
+      background: rgba(13, 148, 136, 0.16);
+    }
+
+    .activation h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .activation small {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Merge Tactics Trait Planner (Dual-Axis)</h1>
+      <p class="subtitle">
+        Row headers show a troop’s <strong>Archetype</strong>, column headers show its <strong>Affinity</strong>.
+        Each troop you pick contributes one archetype and one affinity toward trait activations (Tier I at 2, Tier II at 4).
+      </p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="badge"><strong>Step 1:</strong> Tap troops to toggle them on the grid (max 6).</div>
+        <div class="grid-wrapper">
+          <table id="trait-table" aria-label="Archetype vs Affinity grid"></table>
+        </div>
+        <div class="badge"><strong>Step 2:</strong> Review activated traits and counts on the right.</div>
+      </section>
+
+      <aside class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h2 style="margin: 0;">Selected Troops</h2>
+          <button class="clear" id="clear-btn" disabled>Clear</button>
+        </div>
+        <div class="selected-list" id="selected-list">
+          <div class="empty">No troops selected.</div>
+        </div>
+        <div>
+          <h2 style="margin-bottom: 8px;">Trait Activations</h2>
+          <div class="activations" id="activation-list"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const ROW_ARCHETYPES = [
+      "Vanguard",
+      "Skyborne",
+      "Sentinel",
+      "Enchanter",
+      "Marksman",
+      "Warcaster",
+      "Tactician",
+      "Conjurer",
+      "Shadow",
+      "Artificer Core"
+    ];
+
+    const COLUMN_AFFINITIES = [
+      "Ground",
+      "Air",
+      "Tank",
+      "Support",
+      "Ranged",
+      "Splash",
+      "Control",
+      "Summoner",
+      "Assassin",
+      "Engineer"
+    ];
+
+    const TROOPS = [
+      { id: "knight-errant", name: "Knight Errant", archetype: "Vanguard", affinity: "Tank", role: "Frontline" },
+      { id: "sky-lancer", name: "Sky Lancer", archetype: "Skyborne", affinity: "Ranged", role: "Striker" },
+      { id: "guardian-monolith", name: "Guardian Monolith", archetype: "Sentinel", affinity: "Control", role: "Lockdown" },
+      { id: "healing-spirit", name: "Healing Spirit", archetype: "Enchanter", affinity: "Support", role: "Healer" },
+      { id: "arcane-archer", name: "Arcane Archer", archetype: "Marksman", affinity: "Control", role: "Piercing" },
+      { id: "pyro-mage", name: "Pyro Mage", archetype: "Warcaster", affinity: "Splash", role: "AoE" },
+      { id: "storm-callers", name: "Storm Callers", archetype: "Skyborne", affinity: "Support", role: "Buffer" },
+      { id: "stone-sentry", name: "Stone Sentry", archetype: "Sentinel", affinity: "Ground", role: "Anchor" },
+      { id: "shadow-blade", name: "Shadow Blade", archetype: "Shadow", affinity: "Assassin", role: "Burst" },
+      { id: "chrono-engineer", name: "Chrono Engineer", archetype: "Artificer Core", affinity: "Engineer", role: "Haste" },
+      { id: "ember-alchemist", name: "Ember Alchemist", archetype: "Warcaster", affinity: "Engineer", role: "Catalyst" },
+      { id: "void-hunter", name: "Void Hunter", archetype: "Shadow", affinity: "Control", role: "Silence" },
+      { id: "battle-bard", name: "Battle Bard", archetype: "Tactician", affinity: "Support", role: "Buff" },
+      { id: "sky-bastion", name: "Sky Bastion", archetype: "Skyborne", affinity: "Tank", role: "Shield" },
+      { id: "sapling-summoner", name: "Sapling Summoner", archetype: "Conjurer", affinity: "Summoner", role: "Spawn" },
+      { id: "frost-warden", name: "Frost Warden", archetype: "Sentinel", affinity: "Splash", role: "Slow" },
+      { id: "lunar-monk", name: "Lunar Monk", archetype: "Shadow", affinity: "Support", role: "Hybrid" },
+      { id: "mech-gunner", name: "Mech Gunner", archetype: "Artificer Core", affinity: "Ranged", role: "Turret" },
+      { id: "guardian-dragoon", name: "Guardian Dragoon", archetype: "Skyborne", affinity: "Assassin", role: "Diver" },
+      { id: "rootbinder", name: "Rootbinder", archetype: "Vanguard", affinity: "Control", role: "Snare" },
+      { id: "totem-keeper", name: "Totem Keeper", archetype: "Conjurer", affinity: "Support", role: "Aura" },
+      { id: "tempest-sage", name: "Tempest Sage", archetype: "Warcaster", affinity: "Air", role: "Storm" }
+    ];
+
+    const MAX_SELECTION = 6;
+
+    const state = {
+      selected: new Set()
+    };
+
+    const elements = {
+      table: document.getElementById("trait-table"),
+      selectedList: document.getElementById("selected-list"),
+      activationList: document.getElementById("activation-list"),
+      clearBtn: document.getElementById("clear-btn")
+    };
+
+    const columnHeaders = new Map();
+    const rowHeaders = new Map();
+    const troopButtons = new Map();
+
+    function buildGrid() {
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+
+      const corner = document.createElement("th");
+      corner.className = "corner";
+      corner.innerHTML = `<span>Archetype ↔ Affinity</span>`;
+      headerRow.appendChild(corner);
+
+      COLUMN_AFFINITIES.forEach(affinity => {
+        const th = document.createElement("th");
+        th.className = "trait-header";
+        th.dataset.trait = affinity;
+        th.innerHTML = `<span>${affinity}</span>`;
+        headerRow.appendChild(th);
+        columnHeaders.set(affinity, th);
+      });
+
+      thead.appendChild(headerRow);
+
+      const tbody = document.createElement("tbody");
+
+      ROW_ARCHETYPES.forEach(archetype => {
+        const row = document.createElement("tr");
+
+        const rowHeader = document.createElement("th");
+        rowHeader.className = "trait-header";
+        rowHeader.dataset.trait = archetype;
+        rowHeader.innerHTML = `<span>${archetype}</span>`;
+        row.appendChild(rowHeader);
+        rowHeaders.set(archetype, rowHeader);
+
+        COLUMN_AFFINITIES.forEach(affinity => {
+          const cell = document.createElement("td");
+          const troopsHere = TROOPS.filter(
+            troop => troop.archetype === archetype && troop.affinity === affinity
+          );
+
+          if (troopsHere.length === 0) {
+            cell.className = "empty";
+            cell.textContent = "—";
+          } else {
+            troopsHere.forEach(troop => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "troop";
+              btn.dataset.id = troop.id;
+              btn.innerHTML = `${troop.name}<span class="role">${troop.role}</span>`;
+              btn.addEventListener("click", () => toggleTroop(troop.id));
+              troopButtons.set(troop.id, btn);
+              cell.appendChild(btn);
+            });
+          }
+
+          row.appendChild(cell);
+        });
+
+        tbody.appendChild(row);
+      });
+
+      elements.table.appendChild(thead);
+      elements.table.appendChild(tbody);
+    }
+
+    function toggleTroop(id) {
+      if (state.selected.has(id)) {
+        state.selected.delete(id);
+      } else {
+        if (state.selected.size >= MAX_SELECTION) {
+          alert(`You can only select up to ${MAX_SELECTION} troops.`);
+          return;
+        }
+        state.selected.add(id);
+      }
+      updateUI();
+    }
+
+    function clearSelection() {
+      state.selected.clear();
+      updateUI();
+    }
+
+    function countTraits() {
+      const counts = {};
+      state.selected.forEach(id => {
+        const troop = TROOPS.find(t => t.id === id);
+        if (!troop) return;
+        [troop.archetype, troop.affinity].forEach(trait => {
+          counts[trait] = (counts[trait] || 0) + 1;
+        });
+      });
+      return counts;
+    }
+
+    function updateHeaders(counts) {
+      const updateHeader = (header, trait) => {
+        if (!header) return;
+        const count = counts[trait] || 0;
+        const tier = count >= 4 ? 2 : count >= 2 ? 1 : 0;
+        header.dataset.tier = tier;
+        if (count > 0) {
+          header.innerHTML = `<span>${trait}</span><span class="count-pill">${count}</span>`;
+        } else {
+          header.innerHTML = `<span>${trait}</span>`;
+        }
+      };
+
+      columnHeaders.forEach((header, trait) => updateHeader(header, trait));
+      rowHeaders.forEach((header, trait) => updateHeader(header, trait));
+    }
+
+    function updateButtons() {
+      troopButtons.forEach((btn, id) => {
+        if (state.selected.has(id)) {
+          btn.classList.add("selected");
+        } else {
+          btn.classList.remove("selected");
+        }
+      });
+    }
+
+    function updateSelectedList() {
+      const container = elements.selectedList;
+      container.innerHTML = "";
+
+      if (state.selected.size === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No troops selected.";
+        container.appendChild(empty);
+        elements.clearBtn.disabled = true;
+        return;
+      }
+
+      elements.clearBtn.disabled = false;
+
+      state.selected.forEach(id => {
+        const troop = TROOPS.find(t => t.id === id);
+        if (!troop) return;
+
+        const item = document.createElement("div");
+        item.className = "selection-item";
+        item.innerHTML = `
+          <strong>${troop.name}</strong>
+          <span>${troop.archetype} • ${troop.affinity}</span>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function updateActivationList(counts) {
+      const container = elements.activationList;
+      container.innerHTML = "";
+
+      const allTraits = [...ROW_ARCHETYPES, ...COLUMN_AFFINITIES];
+
+      const sorted = allTraits.sort((a, b) => {
+        const tierA = counts[a] >= 4 ? 2 : counts[a] >= 2 ? 1 : 0;
+        const tierB = counts[b] >= 4 ? 2 : counts[b] >= 2 ? 1 : 0;
+        if (tierB !== tierA) return tierB - tierA;
+        return (counts[b] || 0) - (counts[a] || 0);
+      });
+
+      sorted.forEach(trait => {
+        const count = counts[trait] || 0;
+        const tier = count >= 4 ? 2 : count >= 2 ? 1 : 0;
+        const div = document.createElement("div");
+        div.className = "activation";
+        div.dataset.tier = tier;
+        div.innerHTML = `
+          <h3>${trait}</h3>
+          <div>${count} troop${count === 1 ? "" : "s"}</div>
+          <small>${
+            tier === 2
+              ? "Tier II active"
+              : tier === 1
+                ? "Tier I active"
+                : "Need 2 for Tier I"
+          }</small>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function updateUI() {
+      const counts = countTraits();
+      updateHeaders(counts);
+      updateButtons();
+      updateSelectedList();
+      updateActivationList(counts);
+    }
+
+    elements.clearBtn.addEventListener("click", clearSelection);
+
+    buildGrid();
+    updateUI();
+  </script>
+</body>
+</html>
